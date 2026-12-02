@@ -270,6 +270,8 @@ Todos los errores responden con el formato `{ "error": { "code", "message", "det
 
 ![Documentación](docs/swagger/pagina.png)
 
+Antes de entregar se probó cada ruta desde `/api-docs` contra la base real: las respuestas tienen los mismos campos que los esquemas documentados y los errores (400, 401, 403, 404 y 409) salen con el código HTTP y el `code` documentados.
+
 Más capturas en `docs/swagger/`: el login con su token (`login.png`) y una ruta protegida respondiendo con el candado cerrado (`ruta-protegida.png`).
 
 ## Manejo de errores y validación
