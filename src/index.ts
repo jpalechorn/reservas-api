@@ -3,6 +3,7 @@ import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import spaceRoutes from './routes/space.routes';
 import authRoutes from './routes/auth.routes';
+import healthRoutes from './routes/health.routes';
 import { swaggerSpec } from './docs/swagger';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware';
 
@@ -11,9 +12,8 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok' });
-});
+// Estado del servidor
+app.use('/health', healthRoutes);
 
 // Rutas de autenticación
 app.use('/api/auth', authRoutes);
