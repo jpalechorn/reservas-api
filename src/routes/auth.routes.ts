@@ -15,27 +15,16 @@ const router = Router();
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             type: object
- *             required: [name, email, password]
- *             properties:
- *               name: { type: string, minLength: 2, example: "Laura Gomez" }
- *               email: { type: string, format: email, example: "laura.gomez@reservas.com" }
- *               password: { type: string, minLength: 8, example: "Reserva2026*" }
+ *           schema: { $ref: '#/components/schemas/RegisterInput' }
  *     responses:
  *       201:
- *         description: Usuario registrado
+ *         description: Usuario registrado. La respuesta no incluye la contraseña
  *         content:
  *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message: { type: string, example: "Usuario registrado correctamente" }
- *                 user: { $ref: '#/components/schemas/Usuario' }
- *       400:
- *         $ref: '#/components/responses/BadRequest'
- *       409:
- *         $ref: '#/components/responses/Conflict'
+ *             schema: { $ref: '#/components/schemas/RegisterResponse' }
+ *       400: { $ref: '#/components/responses/BadRequest' }
+ *       409: { $ref: '#/components/responses/EmailTaken' }
+ *       503: { $ref: '#/components/responses/ServiceUnavailable' }
  */
 router.post('/register', validate(registerSchema), authController.register);
 
@@ -43,35 +32,23 @@ router.post('/register', validate(registerSchema), authController.register);
  * @swagger
  * /api/auth/login:
  *   post:
- *     summary: Iniciar sesion y obtener el token JWT
+ *     summary: Iniciar sesion y obtener el token JWT para el boton Authorize
  *     tags: [Auth]
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             type: object
- *             required: [email, password]
- *             properties:
- *               email: { type: string, format: email, example: "owner1@reservas.com" }
- *               password: { type: string, example: "OwnerPrueba123*" }
+ *           schema: { $ref: '#/components/schemas/LoginInput' }
  *     responses:
  *       200:
- *         description: Token para pegar en Authorize
+ *         description: Token para pegar en Authorize (sin comillas y sin la palabra Bearer)
  *         content:
  *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 token: { type: string, example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }
- *                 user: { $ref: '#/components/schemas/Usuario' }
- *       400:
- *         $ref: '#/components/responses/BadRequest'
- *       401:
- *         description: Credenciales invalidas (INVALID_CREDENTIALS)
- *         content:
- *           application/json:
- *             schema: { $ref: '#/components/schemas/Error' }
+ *             schema: { $ref: '#/components/schemas/LoginResponse' }
+ *       400: { $ref: '#/components/responses/BadRequest' }
+ *       401: { $ref: '#/components/responses/InvalidCredentials' }
+ *       500: { $ref: '#/components/responses/InternalError' }
+ *       503: { $ref: '#/components/responses/ServiceUnavailable' }
  */
 router.post('/login', validate(loginSchema), authController.login);
 

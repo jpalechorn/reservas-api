@@ -16,6 +16,7 @@ Integrantes: Jarol Palechor, Jhovanny y Anderson.
 | Cifrado de contraseñas | `bcryptjs` |
 | Ejecución en desarrollo | `tsx watch` |
 | Validación | Zod 4 |
+| Documentación | Swagger / OpenAPI 3 (`swagger-jsdoc`, `swagger-ui-express`) |
 | Pruebas | Postman y PowerShell |
 
 ## Estructura del proyecto
@@ -28,14 +29,16 @@ reservas-api/
 ├── src/
 │   ├── controllers/           Manejo de la petición y la respuesta HTTP
 │   ├── services/              Lógica de negocio y acceso a datos con Prisma
-│   ├── routes/                Definición de endpoints
+│   ├── routes/                Definición de endpoints y sus comentarios @swagger
+│   ├── docs/                  swagger.ts: configuración central de la documentación
 │   ├── middlewares/           Autenticación (JWT), rol, validación (Zod) y errores
 │   ├── errors/                AppError: error esperado con código HTTP y code
 │   ├── schemas/               Esquemas Zod de entrada
 │   ├── types/                 Tipos propios (usuario autenticado en la request)
 │   └── index.ts               Punto de entrada del servidor
 ├── docs/
-│   └── postman/               Colección de Postman con las pruebas
+│   ├── postman/               Colección de Postman con las pruebas
+│   └── swagger/               Capturas de la documentación en /api-docs
 ├── crear-admin.cjs            Crea el usuario administrador de pruebas
 ├── crear-owners.cjs           Crea los dos propietarios de pruebas
 ├── docker-compose.yml         PostgreSQL 16 en Docker
@@ -66,6 +69,7 @@ notepad .env
 | `PORT` | No | Puerto de la API. Por defecto `3000` |
 | `JWT_SECRET` | Sí | Clave con la que se firman y validan los tokens |
 | `JWT_EXPIRES_IN` | No | Vigencia del token. Por defecto `8h` |
+| `NODE_ENV` | No | `development` muestra el `stack` en los errores 500; `production` lo oculta |
 
 ### 3. Base de datos
 
@@ -125,7 +129,9 @@ Respuesta esperada: `{ "status": "ok" }`.
 |---|---|
 | `npm run dev` | Inicia el servidor en modo desarrollo y lo reinicia al guardar cambios |
 | `npm run build` | Compila TypeScript a la carpeta `dist/` |
-| `npm start` | Ejecuta la versión compilada |
+| `npm start` | Ejecuta la versión compilada (desde la raíz del proyecto) |
+
+Antes de publicar la API: `npm run build` debe terminar sin errores y crear `dist/`, y con `npm start` la página `/api-docs` debe seguir mostrando todas las rutas. `dist/` y `.env` están en `.gitignore`, y `.env.example` lista todas las variables que la API necesita (`DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `NODE_ENV` y las de PostgreSQL en Docker), sin valores reales.
 
 ## Modelo de datos
 
@@ -225,6 +231,47 @@ Authorization: Bearer TOKEN
 2. **Rol (`requireRole`)**: verifica que el rol del usuario esté permitido en la ruta. Si no lo está, responde `403`.
 3. **Propietario**: al crear un espacio, el `ownerId` se toma del usuario autenticado, no del body. Al actualizar, un `OWNER` solo puede modificar los espacios cuyo `ownerId` coincida con su `id`; si intenta modificar uno ajeno, responde `403`. El `ADMIN` puede modificar cualquiera.
 
+## Documentación de la API
+
+Con el servidor corriendo (`npm run dev`), la documentación está en
+**http://localhost:3000/api-docs** y el contrato en JSON en `/api-docs.json`.
+
+- La configuración central está en `src/docs/swagger.ts`: datos de la API, el esquema de seguridad `bearerAuth` y lo que se reutiliza (esquemas `Space`, `SpaceInput`, `SpaceUpdate`, `Usuario`, `RegisterInput`, `LoginInput`, `RegisterResponse`, `LoginResponse`, `Health` y `Error`; el parámetro `IdParam`; y las respuestas `BadRequest`, `Unauthorized`, `InvalidCredentials`, `Forbidden`, `NotFound`, `EmailTaken`, `Conflict`, `InternalError` y `ServiceUnavailable`).
+- Cada ruta de `src/routes/` tiene encima su comentario `@swagger`, agrupada por recurso con los tags **Auth**, **Espacios** y **Sistema**. Están documentados los 9 endpoints de la API (2 de Auth, 6 de Espacios y `/health`).
+- Las rutas que usan `requireAuth` tienen candado (`security: - bearerAuth: []`); las públicas no.
+- Ningún esquema de respuesta incluye la contraseña.
+
+### Cómo probar una ruta protegida
+1. `POST /api/auth/login` → Try it out → Execute, con el usuario de prueba del seed (`owner1@reservas.com` / `OwnerPrueba123*`, ver [Usuarios de prueba](#usuarios-de-prueba)).
+2. Copiar el token de la respuesta (sin comillas).
+3. Botón **Authorize** → pegar solo el token → Authorize.
+4. Ejecutar cualquier ruta con candado, por ejemplo `POST /api/spaces` (responde 201) o `GET /api/spaces/mios` (responde 200).
+
+### Errores de la API
+Todos los errores responden con el formato `{ "error": { "code", "message", "details" } }`; `details` solo aparece en `VALIDATION_ERROR`.
+
+| Código HTTP | code | Cuándo |
+|---|---|---|
+| 400 | VALIDATION_ERROR | El body o el id de la ruta no cumplen el esquema Zod: campo faltante, correo inválido, contraseña de menos de 8 caracteres, `capacity` no positiva, id no numérico (`/api/spaces/abc`) o un PUT sin campos |
+| 400 | INVALID_JSON | El cuerpo de la petición no es un JSON válido |
+| 401 | TOKEN_MISSING | La ruta exige token y no llegó `Authorization: Bearer <token>` |
+| 401 | TOKEN_INVALID | El token está alterado, mal formado o vencido |
+| 401 | INVALID_CREDENTIALS | Login con un correo que no existe o una contraseña incorrecta (el mismo error en los dos casos) |
+| 403 | FORBIDDEN_ROLE | El rol no tiene permiso para la operación (un `CLIENT` crea un espacio, un `OWNER` elimina) |
+| 403 | NOT_SPACE_OWNER | Un `OWNER` intenta editar un espacio que no es suyo |
+| 404 | SPACE_NOT_FOUND | El espacio con ese id no existe |
+| 404 | NOT_FOUND | Prisma no encontró el registro a modificar (P2025) |
+| 404 | ROUTE_NOT_FOUND | La ruta o el verbo no existen (por ejemplo, `GET /api/cursos`) |
+| 409 | EMAIL_TAKEN | Registro con un correo que ya tiene cuenta |
+| 409 | DUPLICATE | Valor único repetido en la base (P2002), por ejemplo un espacio con un nombre que ya existe |
+| 409 | RELATION_CONFLICT | La operación viola una relación (P2003), por ejemplo borrar un usuario que tiene espacios |
+| 500 | INTERNAL_ERROR | Error inesperado del servidor (por ejemplo, falta `JWT_SECRET`). En producción no incluye `stack` |
+| 503 | DATABASE_UNAVAILABLE | PostgreSQL no responde (P1001, P1002, P1017 o error de inicialización de Prisma) |
+
+![Documentación](docs/swagger/pagina.png)
+
+Más capturas en `docs/swagger/`: el login con su token (`login.png`) y una ruta protegida respondiendo con el candado cerrado (`ruta-protegida.png`).
+
 ## Manejo de errores y validación
 
 Todos los errores responden con el mismo formato JSON y el código HTTP que corresponde:
@@ -242,23 +289,7 @@ Todos los errores responden con el mismo formato JSON y el código HTTP que corr
 
 ### Catálogo de errores
 
-| HTTP | code | Cuándo ocurre |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` | El body o el id de la ruta no cumplen el esquema Zod: campo faltante, correo inválido, `capacity` no positiva, id no numérico (`/api/spaces/abc`) o un PUT sin campos. `details` lista cada campo con su mensaje |
-| 400 | `INVALID_JSON` | El cuerpo de la petición no es un JSON válido |
-| 401 | `TOKEN_MISSING` | La ruta exige token y no llegó `Authorization: Bearer <token>` |
-| 401 | `TOKEN_INVALID` | El token está alterado, mal formado o expirado |
-| 401 | `INVALID_CREDENTIALS` | Login con un correo que no existe o una contraseña incorrecta (el mismo error en los dos casos) |
-| 403 | `FORBIDDEN_ROLE` | El rol no tiene permiso para la operación (un `CLIENT` crea un espacio, un `OWNER` elimina) |
-| 403 | `NOT_SPACE_OWNER` | Un `OWNER` intenta editar un espacio que no es suyo |
-| 404 | `SPACE_NOT_FOUND` | El espacio con ese id no existe |
-| 404 | `NOT_FOUND` | Prisma no encontró el registro a modificar (P2025) |
-| 404 | `ROUTE_NOT_FOUND` | La ruta o el verbo no existen (por ejemplo, `GET /api/cursos`) |
-| 409 | `EMAIL_TAKEN` | Registro con un correo que ya tiene cuenta |
-| 409 | `DUPLICATE` | Valor único repetido en la base (P2002), por ejemplo un espacio con un nombre que ya existe |
-| 409 | `RELATION_CONFLICT` | La operación viola una relación (P2003), por ejemplo borrar un usuario que tiene espacios |
-| 500 | `INTERNAL_ERROR` | Error inesperado del servidor (por ejemplo, falta `JWT_SECRET`). En producción no incluye `stack` |
-| 503 | `DATABASE_UNAVAILABLE` | PostgreSQL no responde (P1001, P1002, P1017 o error de inicialización de Prisma) |
+La tabla con todos los `code` que devuelve la API está en [Errores de la API](#errores-de-la-api).
 
 ### Cómo provocar el 500 y el 503
 
