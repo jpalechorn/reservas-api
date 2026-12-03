@@ -32,6 +32,7 @@ export const swaggerSpec = swaggerJsdoc({
     tags: [
       { name: 'Auth', description: 'Registro e inicio de sesion. El login entrega el token para el boton Authorize' },
       { name: 'Espacios', description: 'Espacios reservables. Consultar es publico; crear y editar exige OWNER o ADMIN y eliminar solo ADMIN' },
+      { name: 'Reservas', description: 'Reservar espacios en un horario. Un espacio no puede tener dos reservas confirmadas que se crucen' },
       { name: 'Sistema', description: 'Estado del servidor' }
     ],
     components: {
@@ -118,6 +119,43 @@ export const swaggerSpec = swaggerJsdoc({
             user: { $ref: '#/components/schemas/Usuario' }
           }
         },
+        Reservation: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer', example: 7 },
+            startsAt: { type: 'string', format: 'date-time', example: '2026-12-10T13:00:00.000Z' },
+            endsAt: { type: 'string', format: 'date-time', example: '2026-12-10T15:00:00.000Z' },
+            status: { type: 'string', enum: ['CONFIRMED', 'CANCELLED'], example: 'CONFIRMED' },
+            createdAt: { type: 'string', format: 'date-time', example: '2026-12-03T14:20:00.000Z' },
+            userId: { type: 'integer', example: 4 },
+            spaceId: { type: 'integer', example: 1 },
+            space: {
+              type: 'object',
+              properties: {
+                id: { type: 'integer', example: 1 },
+                name: { type: 'string', example: 'Sala de Juntas Norte' }
+              }
+            }
+          }
+        },
+        ReservationInput: {
+          type: 'object',
+          required: ['spaceId', 'startsAt', 'endsAt'],
+          description: 'El userId no se envia: se toma del token. endsAt debe ser posterior a startsAt, startsAt en el futuro y maximo 8 horas',
+          properties: {
+            spaceId: { type: 'integer', minimum: 1, example: 1 },
+            startsAt: { type: 'string', format: 'date-time', example: '2026-12-10T08:00:00-05:00' },
+            endsAt: { type: 'string', format: 'date-time', example: '2026-12-10T10:00:00-05:00' }
+          }
+        },
+        BusySlot: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer', example: 7 },
+            startsAt: { type: 'string', format: 'date-time', example: '2026-12-10T13:00:00.000Z' },
+            endsAt: { type: 'string', format: 'date-time', example: '2026-12-10T15:00:00.000Z' }
+          }
+        },
         Health: {
           type: 'object',
           properties: {
@@ -152,6 +190,13 @@ export const swaggerSpec = swaggerJsdoc({
       },
       // Parametros que se repiten en varias rutas
       parameters: {
+        ReservationIdParam: {
+          name: 'id',
+          in: 'path',
+          required: true,
+          description: 'Id de la reserva (entero mayor que 0)',
+          schema: { type: 'integer', minimum: 1, example: 7 }
+        },
         IdParam: {
           name: 'id',
           in: 'path',
@@ -202,6 +247,32 @@ export const swaggerSpec = swaggerJsdoc({
           'Ya existe un espacio con ese nombre (DUPLICATE)',
           'DUPLICATE',
           'Ya existe un registro con ese valor unico'
+        ),
+        ReservationOverlap: {
+          description: 'El horario se cruza con otra reserva confirmada del mismo espacio (RESERVATION_OVERLAP)',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/Error' },
+              example: {
+                error: {
+                  code: 'RESERVATION_OVERLAP',
+                  message: 'El espacio ya esta reservado en ese horario',
+                  details: { reservaExistente: { startsAt: '2026-12-10T13:00:00.000Z', endsAt: '2026-12-10T15:00:00.000Z' } }
+                }
+              }
+            }
+          }
+        },
+        ReservationNotFound: errorResponse('La reserva no existe (RESERVATION_NOT_FOUND)', 'RESERVATION_NOT_FOUND', 'Reserva no encontrada'),
+        NotReservationOwner: errorResponse(
+          'La reserva es de otra persona (NOT_RESERVATION_OWNER)',
+          'NOT_RESERVATION_OWNER',
+          'No puedes cancelar una reserva de otra persona'
+        ),
+        ReservationAlreadyCancelled: errorResponse(
+          'La reserva ya estaba cancelada (RESERVATION_ALREADY_CANCELLED)',
+          'RESERVATION_ALREADY_CANCELLED',
+          'La reserva ya estaba cancelada'
         ),
         InternalError: errorResponse(
           'Error inesperado del servidor (INTERNAL_ERROR), por ejemplo falta JWT_SECRET. En produccion no incluye stack',
