@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as spaceController from '../controllers/space.controller';
+import * as reservationController from '../controllers/reservation.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/role.middleware';
 import { validate } from '../middlewares/validate.middleware';
@@ -73,6 +74,29 @@ router.get('/mios', requireAuth, spaceController.getMySpaces);
  *       503: { $ref: '#/components/responses/ServiceUnavailable' }
  */
 router.get('/:id', id, spaceController.getSpaceById);
+
+/**
+ * @swagger
+ * /api/spaces/{id}/reservas:
+ *   get:
+ *     summary: Horarios ocupados de un espacio (reservas confirmadas que aun no terminan)
+ *     tags: [Espacios]
+ *     parameters:
+ *       - $ref: '#/components/parameters/IdParam'
+ *     responses:
+ *       200:
+ *         description: Horarios ocupados, del mas cercano al mas lejano. No dice quien reservo
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items: { $ref: '#/components/schemas/BusySlot' }
+ *       400: { $ref: '#/components/responses/BadRequest' }
+ *       404: { $ref: '#/components/responses/NotFound' }
+ *       503: { $ref: '#/components/responses/ServiceUnavailable' }
+ */
+router.get('/:id/reservas', id, reservationController.getBusySlots);
+
 
 /**
  * @swagger

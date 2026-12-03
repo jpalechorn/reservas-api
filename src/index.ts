@@ -3,6 +3,7 @@ import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import spaceRoutes from './routes/space.routes';
 import authRoutes from './routes/auth.routes';
+import reservationRoutes from './routes/reservation.routes';
 import healthRoutes from './routes/health.routes';
 import { swaggerSpec } from './docs/swagger';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware';
@@ -20,6 +21,9 @@ app.use('/api/auth', authRoutes);
 
 // Rutas de espacios
 app.use('/api/spaces', spaceRoutes);
+
+// Rutas de reservas
+app.use('/api/reservations', reservationRoutes);
 
 // Documentación: página de Swagger UI y especificación OpenAPI en JSON.
 // Va antes de notFoundMiddleware; si no, /api-docs respondería 404.
