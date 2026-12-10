@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ReservasAPI</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Reservas de espacios</h1>
+      <div id="sesion" hidden>
+        <span id="quien"></span>
+        <button id="salir" class="secundario">Salir</button>
+      </div>
+    </header>
+
+    <p id="mensaje" role="alert" hidden></p>
+
+    <main>
+      <!-- Sin sesion: entrar o crear cuenta -->
+      <section id="acceso" class="tarjeta">
+        <h2 id="acceso-titulo">Iniciar sesión</h2>
+        <form id="form-acceso">
+          <label id="campo-nombre" hidden>Nombre <input name="name" autocomplete="name" /></label>
+          <label>Correo <input name="email" type="email" required autocomplete="email" /></label>
+          <label>Contraseña <input name="password" type="password" required autocomplete="current-password" /></label>
+          <button type="submit" id="acceso-boton">Entrar</button>
+        </form>
+        <p class="pequeno">
+          <a href="#" id="cambiar-modo">¿No tiene cuenta? Regístrese</a>
+        </p>
+      </section>
+
+      <!-- Con sesion -->
+      <section id="app" hidden>
+        <div class="tarjeta">
+          <h2>Espacios</h2>
+          <form id="form-buscar" class="fila">
+            <input name="search" placeholder="Buscar por nombre o ubicación" />
+            <button type="submit">Buscar</button>
+          </form>
+          <p id="total" class="pequeno"></p>
+          <ul id="espacios" class="lista"></ul>
+          <div class="fila paginas">
+            <button id="anterior" class="secundario">Anterior</button>
+            <span id="pagina"></span>
+            <button id="siguiente" class="secundario">Siguiente</button>
+          </div>
+        </div>
+
+        <div class="tarjeta">
+          <h2>Reservar</h2>
+          <form id="form-reservar">
+            <label>Espacio <select name="spaceId" id="select-espacio" required></select></label>
+            <div class="fila">
+              <label>Inicio <input name="startsAt" type="datetime-local" required /></label>
+              <label>Fin <input name="endsAt" type="datetime-local" required /></label>
+            </div>
+            <button type="submit">Reservar</button>
+          </form>
+          <h3>Horarios ocupados</h3>
+          <ul id="ocupados" class="lista pequeno"></ul>
+        </div>
+
+        <div class="tarjeta">
+          <h2>Mis reservas</h2>
+          <ul id="mias" class="lista"></ul>
+        </div>
+      </section>
+    </main>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

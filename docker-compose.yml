@@ -1,6 +1,7 @@
-# Base de datos PostgreSQL para desarrollo.
+# docker compose up -d db      -> solo la base (para trabajar con npm run dev)
+# docker compose up -d --build -> la base y la API completa
 # Las credenciales se toman del archivo .env (ver .env.example).
-# Se publica en el puerto 5433 para no chocar con un PostgreSQL
+# La base se publica en el puerto 5433 para no chocar con un PostgreSQL
 # instalado localmente en Windows, que usa el 5432.
 services:
   db:
@@ -20,6 +21,23 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  api:
+    build: .
+    container_name: reservas-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy # espera a que PostgreSQL acepte conexiones
+    environment:
+      # Dentro de Docker la base se llama "db" y usa el puerto interno 5432.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET en el archivo .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5500,http://127.0.0.1:5500}
+      PORT: 3000
+    ports:
+      - "${API_PORT:-3000}:3000" # API_PORT=3002 en el .env si el 3000 ya esta ocupado
 
 volumes:
   reservas-data:
