@@ -1,8 +1,20 @@
 # ReservasAPI
 
-API REST para la gestión de reservas de espacios, desarrollada en el curso **Programación V – Backend** (UNIAJC).
+API REST para reservar espacios (salas, aulas, laboratorios) sin cruces de horario, con usuarios, roles y un frontend sencillo. Proyecto del curso **Programación V – Backend** (UNIAJC).
 
-Integrantes: Jarol Palechor, Jhovanny y Anderson.
+| | |
+|---|---|
+| **API publicada** | _pendiente: URL de Render_ |
+| **Documentación (Swagger)** | `<URL de la API>/api-docs` — en local: http://localhost:3000/api-docs |
+| **Repositorio** | https://github.com/jpalechorn/reservas-api |
+
+## Integrantes
+
+| Integrante | Usuario de GitHub |
+|---|---|
+| Jarol David Palechor | [@jpalechorn](https://github.com/jpalechorn) |
+| Jhovanny Rodríguez | [@jhovannyrodriguez1983](https://github.com/jhovannyrodriguez1983) |
+| Aderson Rentería | [@arenterias95](https://github.com/arenterias95) |
 
 ## Tecnologías
 
@@ -11,417 +23,236 @@ Integrantes: Jarol Palechor, Jhovanny y Anderson.
 | Lenguaje | TypeScript |
 | Servidor | Express 5 |
 | ORM | Prisma 6 |
-| Base de datos | PostgreSQL (Docker) |
-| Autenticación | JWT (`jsonwebtoken`) |
-| Cifrado de contraseñas | `bcryptjs` |
-| Ejecución en desarrollo | `tsx watch` |
+| Base de datos | PostgreSQL 16 (Docker) |
+| Autenticación | JWT (`jsonwebtoken`) y `bcryptjs` |
 | Validación | Zod 4 |
+| Seguridad | `helmet`, `cors`, `express-rate-limit` |
 | Documentación | Swagger / OpenAPI 3 (`swagger-jsdoc`, `swagger-ui-express`) |
-| Pruebas | Postman y PowerShell |
+| Pruebas | Jest + Supertest (automáticas), Postman |
+| Despliegue | Docker, GitHub Actions, Render |
+| Frontend | HTML, CSS y JavaScript sin frameworks |
 
-## Estructura del proyecto
+## Cómo correrlo desde cero
 
-```
-reservas-api/
-├── prisma/
-│   ├── schema.prisma          Modelos User y Space, enum Role
-│   └── migrations/            Historial de migraciones
-├── src/
-│   ├── controllers/           Manejo de la petición y la respuesta HTTP
-│   ├── services/              Lógica de negocio y acceso a datos con Prisma
-│   ├── routes/                Definición de endpoints y sus comentarios @swagger
-│   ├── docs/                  swagger.ts: configuración central de la documentación
-│   ├── middlewares/           Autenticación (JWT), rol, validación (Zod), límite de intentos y errores
-│   ├── errors/                AppError: error esperado con código HTTP y code
-│   ├── schemas/               Esquemas Zod de entrada
-│   ├── types/                 Tipos propios (usuario autenticado en la request)
-│   ├── lib/                   Cliente de Prisma y orígenes permitidos (CORS)
-│   ├── app.ts                 Arma la API: seguridad, rutas, Swagger y errores (lo usan las pruebas)
-│   └── index.ts               Revisa las variables obligatorias y enciende el servidor
-├── docs/
-│   ├── postman/               Colección de Postman con las pruebas
-│   └── swagger/               Capturas de la documentación en /api-docs
-├── crear-admin.cjs            Crea el usuario administrador de pruebas
-├── crear-owners.cjs           Crea los dos propietarios de pruebas
-├── docker-compose.yml         PostgreSQL 16 en Docker
-└── .env.example               Plantilla de variables de entorno
-```
+Requisitos: Node.js 22, Docker Desktop y Git.
 
-## Instalación y ejecución
-
-### 1. Instalar dependencias
-
-```powershell
+```bash
+git clone https://github.com/jpalechorn/reservas-api.git
+cd reservas-api
 npm install
+cp .env.example .env            # en PowerShell: Copy-Item .env.example .env
 ```
 
-### 2. Variables de entorno
+Editar `.env`: poner una clave en `POSTGRES_PASSWORD`, la misma clave y el puerto **5433** en `DATABASE_URL`, y una cadena larga en `JWT_SECRET`.
 
-Copiar la plantilla y reemplazar los valores (el archivo `.env` no se sube al repositorio):
-
-```powershell
-Copy-Item .env.example .env
-notepad .env
+```bash
+docker compose up -d db         # PostgreSQL en el puerto 5433
+npx prisma migrate dev          # crea las tablas
+npm run seed                    # usuarios y espacios de prueba
+npm run dev                     # API en http://localhost:3000
 ```
+
+Comprobar: `http://localhost:3000/health` responde `{ "status": "ok" }` y `http://localhost:3000/api-docs` muestra la documentación.
+
+**Todo con Docker (API + base):** `docker compose up -d --build`. La API aplica las migraciones sola al arrancar. Los datos de prueba se cargan desde el equipo con `npm run seed` (la base sigue publicada en el puerto 5433). Si el puerto 3000 está ocupado, poner `API_PORT=3002` en el `.env`.
+
+**Frontend:** abrir `frontend/index.html` con Live Server (VS Code) en el puerto 5500. La dirección de la API está en `frontend/config.js`.
+
+### Variables de entorno
 
 | Variable | Obligatoria | Descripción |
 |---|---|---|
-| `DATABASE_URL` | Sí | Cadena de conexión a PostgreSQL que usa Prisma |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Solo con Docker | Credenciales con las que se crea el contenedor de PostgreSQL |
-| `PORT` | No | Puerto de la API. Por defecto `3000` |
-| `JWT_SECRET` | Sí | Clave con la que se firman y validan los tokens |
+| `DATABASE_URL` | Sí | Conexión a PostgreSQL que usa Prisma |
+| `JWT_SECRET` | Sí | Clave con la que se firman los tokens |
 | `JWT_EXPIRES_IN` | No | Vigencia del token. Por defecto `8h` |
-| `NODE_ENV` | No | `development` muestra el `stack` en los errores 500; `production` lo oculta y activa `trust proxy` |
-| `CORS_ORIGIN` | Sí, para el frontend | Páginas que pueden usar la API, separadas por coma. Ejemplo: `http://localhost:5500,http://127.0.0.1:5500` |
+| `PORT` | No | Puerto de la API. Por defecto `3000` |
+| `NODE_ENV` | No | `production` oculta el `stack` de los errores 500 y activa `trust proxy` |
+| `CORS_ORIGIN` | Sí, para el frontend | Páginas que pueden usar la API, separadas por coma |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Solo con Docker | Credenciales del contenedor de PostgreSQL |
+| `DATABASE_URL_TEST` | No | Base para `npm test`; debe terminar en `_test`. Si falta, se usa `reservas_test` en el mismo servidor |
+| `API_PORT` | No | Puerto del equipo donde Docker publica la API. Por defecto `3000` |
 
-`DATABASE_URL` y `JWT_SECRET` son obligatorias: si falta una, la API no arranca y la consola dice cuál falta.
+Si falta `DATABASE_URL` o `JWT_SECRET`, la API no arranca y la consola dice cuál falta.
 
-### 3. Base de datos
-
-La API necesita PostgreSQL 16 con una base llamada `reservas`. Hay dos formas de tenerla.
-
-**Opción A: PostgreSQL instalado en Windows.** Crear la base `reservas` (por ejemplo, desde pgAdmin) y usar el puerto 5432 en `DATABASE_URL`:
-
-```env
-DATABASE_URL="postgresql://postgres:CLAVE@localhost:5432/reservas?schema=public"
-```
-
-**Opción B: Docker.** Con Docker Desktop abierto:
-
-```powershell
-docker compose up -d
-```
-
-El contenedor se publica en el puerto **5433**, para no chocar con un PostgreSQL local. En ese caso `DATABASE_URL` debe usar ese puerto y las mismas credenciales de `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`:
-
-```env
-DATABASE_URL="postgresql://postgres:CLAVE@localhost:5433/reservas?schema=public"
-```
-
-Los datos del contenedor quedan en el volumen `reservas-data`, así que no se pierden al detenerlo. Para detenerlo: `docker compose down`.
-
-### 4. Aplicar migraciones y generar el cliente de Prisma
-
-```powershell
-npx prisma migrate dev
-npx prisma generate
-```
-
-### 5. Crear los usuarios de prueba
-
-```powershell
-node crear-admin.cjs
-node crear-owners.cjs
-```
-
-### 6. Iniciar la API
-
-```powershell
-npm run dev
-```
-
-La API queda disponible en `http://localhost:3000`. Para verificar que está arriba:
-
-```powershell
-Invoke-RestMethod http://localhost:3000/health
-```
-
-Respuesta esperada: `{ "status": "ok" }`.
-
-### Scripts disponibles
+### Scripts
 
 | Script | Uso |
 |---|---|
-| `npm run dev` | Inicia el servidor en modo desarrollo y lo reinicia al guardar cambios |
-| `npm run build` | Compila TypeScript a la carpeta `dist/` |
-| `npm start` | Ejecuta la versión compilada (desde la raíz del proyecto) |
+| `npm run dev` | Servidor en desarrollo; se reinicia al guardar |
+| `npm run build` | Compila TypeScript a `dist/` |
+| `npm start` | Ejecuta la versión compilada |
+| `npm run seed` | Crea o actualiza los usuarios y espacios de prueba (se puede repetir) |
+| `npm test` | Corre las pruebas automáticas contra la base de prueba |
 
-Antes de publicar la API: `npm run build` debe terminar sin errores y crear `dist/`, y con `npm start` la página `/api-docs` debe seguir mostrando todas las rutas. `dist/` y `.env` están en `.gitignore`, y `.env.example` lista todas las variables que la API necesita (`DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `NODE_ENV` y las de PostgreSQL en Docker), sin valores reales.
+## Usuarios de prueba
 
-## Modelo de datos
+Los crea `npm run seed`. Solo para desarrollo.
 
-### Roles
-
-| Rol | Descripción |
-|---|---|
-| `ADMIN` | Administra todos los espacios del sistema |
-| `OWNER` | Propietario: crea espacios y gestiona solo los suyos |
-| `CLIENT` | Cliente: consulta espacios. Es el rol por defecto al registrarse |
-
-### User
-
-| Campo | Tipo | Observación |
+| Rol | Correo | Contraseña |
 |---|---|---|
-| `id` | Int | Autoincremental |
-| `name` | String | |
-| `email` | String | Único |
-| `password` | String | Se guarda cifrada con bcrypt, nunca en texto plano |
-| `role` | Role | Por defecto `CLIENT` |
-| `createdAt` | DateTime | Fecha de creación |
+| ADMIN | admin@reservas.com | Admin123* |
+| OWNER | owner1@reservas.com | OwnerPrueba123* |
+| OWNER | owner2@reservas.com | OwnerPrueba123* |
+| CLIENT | cliente@reservas.com | ClientePrueba123* |
 
-### Space
+El seed también crea cuatro espacios (dos de cada propietario).
 
-| Campo | Tipo | Observación |
-|---|---|---|
-| `id` | Int | Autoincremental |
-| `name` | String | Único |
-| `capacity` | Int | |
-| `location` | String | |
-| `type` | String | |
-| `ownerId` | Int | Usuario propietario. No se puede eliminar un usuario que tenga espacios (`onDelete: Restrict`) |
+## Rutas
 
-## Autenticación
-
-### Registrar usuario
-
-`POST /api/auth/register`
-
-```json
-{
-    "name": "Cliente Prueba",
-    "email": "cliente@reservas.com",
-    "password": "ClientePrueba123*"
-}
-```
-
-- El nombre (mínimo 2 caracteres), el correo válido y la contraseña (mínimo 8 caracteres) son obligatorios; los valida Zod.
-- El usuario registrado queda siempre con rol `CLIENT`. El rol no se recibe en el body, para que nadie pueda registrarse como administrador.
-- Si el correo ya existe, responde `409`.
-
-### Iniciar sesión
-
-`POST /api/auth/login`
-
-```json
-{
-    "email": "admin@reservas.com",
-    "password": "Admin123*"
-}
-```
-
-Respuesta:
-
-```json
-{
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "user": {
-        "id": 1,
-        "name": "Administrador",
-        "email": "admin@reservas.com",
-        "role": "ADMIN"
-    }
-}
-```
-
-El token lleva el `id` y el `role` del usuario y tiene una vigencia de 8 horas, configurable con `JWT_EXPIRES_IN`. Se envía en las rutas protegidas con el encabezado:
-
-```
-Authorization: Bearer TOKEN
-```
-
-## Endpoints de espacios
-
-| Método | Endpoint | Descripción | Acceso |
+| Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
-| GET | `/api/spaces` | Consultar todos los espacios | Público |
-| GET | `/api/spaces/:id` | Consultar un espacio por ID | Público |
-| GET | `/api/spaces/mios` | Consultar los espacios del usuario autenticado | Cualquier usuario autenticado |
-| POST | `/api/spaces` | Crear un espacio | `OWNER`, `ADMIN` |
-| PUT | `/api/spaces/:id` | Actualizar un espacio | `OWNER` (solo los propios), `ADMIN` |
+| GET | `/health` | Estado del servidor | Público |
+| POST | `/api/auth/register` | Registrarse (siempre queda como `CLIENT`) | Público |
+| POST | `/api/auth/login` | Iniciar sesión; devuelve `token` y `user` | Público (10 intentos fallidos cada 15 min) |
+| GET | `/api/spaces?search=&type=&page=&limit=` | Listar espacios con búsqueda y paginación; el total va en la cabecera `X-Total-Count` | Público |
+| GET | `/api/spaces/:id` | Un espacio | Público |
+| GET | `/api/spaces/:id/reservas` | Horarios ocupados de un espacio (sin decir quién reservó) | Público |
+| GET | `/api/spaces/mios` | Espacios del usuario autenticado | Autenticado |
+| POST | `/api/spaces` | Crear un espacio (el dueño sale del token) | `OWNER`, `ADMIN` |
+| PUT | `/api/spaces/:id` | Editar un espacio | `OWNER` (solo los suyos), `ADMIN` |
 | DELETE | `/api/spaces/:id` | Eliminar un espacio | `ADMIN` |
+| POST | `/api/reservations` | Reservar un espacio | Autenticado |
+| GET | `/api/reservations/mias` | Mis reservas | Autenticado |
+| PATCH | `/api/reservations/:id/cancelar` | Cancelar una reserva | Quien la hizo, o `ADMIN` |
 
-### Reglas de autorización
+Las rutas protegidas reciben `Authorization: Bearer TOKEN`. En `/api-docs`: hacer login, copiar el token y pegarlo en **Authorize**.
 
-1. **Autenticación (`requireAuth`)**: valida el token JWT. Si falta o no es válido, responde `401`.
-2. **Rol (`requireRole`)**: verifica que el rol del usuario esté permitido en la ruta. Si no lo está, responde `403`.
-3. **Propietario**: al crear un espacio, el `ownerId` se toma del usuario autenticado, no del body. Al actualizar, un `OWNER` solo puede modificar los espacios cuyo `ownerId` coincida con su `id`; si intenta modificar uno ajeno, responde `403`. El `ADMIN` puede modificar cualquiera.
+Ejemplo de reserva:
 
-## Seguridad
+```json
+POST /api/reservations
+{ "spaceId": 1, "startsAt": "2026-12-15T08:00:00-05:00", "endsAt": "2026-12-15T10:00:00-05:00" }
+```
 
-| Medida | Dónde | Qué hace |
-|---|---|---|
-| `helmet()` | `src/app.ts` | Agrega cabeceras HTTP que protegen contra ataques comunes del navegador |
-| CORS | `src/app.ts` + `src/lib/origins.ts` | Solo las páginas de `CORS_ORIGIN` pueden usar la API desde el navegador; expone `X-Total-Count` |
-| Límite de intentos | `src/middlewares/rate-limit.middleware.ts` | 10 intentos fallidos de login por IP cada 15 minutos; el 11 responde 429 `TOO_MANY_REQUESTS`. Los logins correctos no cuentan |
-| Tamaño del body | `express.json({ limit: '100kb' })` | Rechaza cuerpos grandes con 413 |
-| Variables obligatorias | `src/index.ts` | Sin `DATABASE_URL` o `JWT_SECRET` la API no arranca |
-| `trust proxy` | `src/app.ts` | En producción (Render) usa la IP real de cada visitante para el límite de intentos |
+Búsqueda: `GET /api/spaces?search=sala&page=1&limit=5` busca en el nombre y la ubicación sin importar mayúsculas. `page` empieza en 1 y `limit` va de 1 a 50 (20 por defecto).
 
-`src/app.ts` arma la API y la exporta sin encenderla, para que las pruebas con Supertest la usen sin abrir un puerto; `src/index.ts` solo revisa las variables y la enciende.
+## Regla de negocio: reservas sin cruces
 
-Comprobar el límite: fallar el login 11 veces seguidas; los 10 primeros responden 401 y el 11, 429.
+Un espacio no puede tener dos reservas **confirmadas** cuyos horarios se crucen. Dos horarios se cruzan si uno empieza antes de que el otro termine, y viceversa; una reserva que termina a las 10:00 y otra que empieza a las 10:00 sí se permiten.
 
-## Documentación de la API
+- Si se cruza, la API responde `409 RESERVATION_OVERLAP` y en `details` dice con qué reserva choca.
+- La revisión y la creación ocurren en una transacción que bloquea el espacio (`SELECT ... FOR UPDATE`): si dos personas piden el mismo horario al mismo tiempo, solo una lo consigue.
+- Una reserva no puede estar en el pasado, terminar antes de empezar ni durar más de 8 horas (`400 VALIDATION_ERROR`).
+- Al cancelarla queda `CANCELLED` y el horario se libera. Solo la cancela quien la hizo o un `ADMIN` (`403 NOT_RESERVATION_OWNER`).
+- Un espacio con reservas no se puede eliminar (`409 RELATION_CONFLICT`).
 
-Con el servidor corriendo (`npm run dev`), la documentación está en
-**http://localhost:3000/api-docs** y el contrato en JSON en `/api-docs.json`.
+## Roles y permisos
 
-- La configuración central está en `src/docs/swagger.ts`: datos de la API, el esquema de seguridad `bearerAuth` y lo que se reutiliza (esquemas `Space`, `SpaceInput`, `SpaceUpdate`, `Usuario`, `RegisterInput`, `LoginInput`, `RegisterResponse`, `LoginResponse`, `Health` y `Error`; el parámetro `IdParam`; y las respuestas `BadRequest`, `Unauthorized`, `InvalidCredentials`, `Forbidden`, `NotFound`, `EmailTaken`, `Conflict`, `InternalError` y `ServiceUnavailable`).
-- Cada ruta de `src/routes/` tiene encima su comentario `@swagger`, agrupada por recurso con los tags **Auth**, **Espacios** y **Sistema**. Están documentados los 9 endpoints de la API (2 de Auth, 6 de Espacios y `/health`).
-- Las rutas que usan `requireAuth` tienen candado (`security: - bearerAuth: []`); las públicas no.
-- Ningún esquema de respuesta incluye la contraseña.
+| Rol | Puede |
+|---|---|
+| `CLIENT` | Consultar espacios, reservar y cancelar sus reservas. Es el rol de quien se registra |
+| `OWNER` | Lo del cliente, y además crear espacios y editar los suyos |
+| `ADMIN` | Todo: editar y eliminar cualquier espacio, cancelar cualquier reserva |
 
-### Cómo probar una ruta protegida
-1. `POST /api/auth/login` → Try it out → Execute, con el usuario de prueba del seed (`owner1@reservas.com` / `OwnerPrueba123*`, ver [Usuarios de prueba](#usuarios-de-prueba)).
-2. Copiar el token de la respuesta (sin comillas).
-3. Botón **Authorize** → pegar solo el token → Authorize.
-4. Ejecutar cualquier ruta con candado, por ejemplo `POST /api/spaces` (responde 201) o `GET /api/spaces/mios` (responde 200).
+Orden de cada ruta: `requireAuth` (¿quién eres? → 401) → `requireRole` (¿tu rol puede? → 403) → `validate` (¿los datos sirven? → 400) → controlador → service (¿eres el dueño? → 403; ¿existe? → 404).
 
-### Errores de la API
-Todos los errores responden con el formato `{ "error": { "code", "message", "details" } }`; `details` solo aparece en `VALIDATION_ERROR`.
+## Errores
 
-| Código HTTP | code | Cuándo |
-|---|---|---|
-| 400 | VALIDATION_ERROR | El body o el id de la ruta no cumplen el esquema Zod: campo faltante, correo inválido, contraseña de menos de 8 caracteres, `capacity` no positiva, id no numérico (`/api/spaces/abc`) o un PUT sin campos |
-| 400 | INVALID_JSON | El cuerpo de la petición no es un JSON válido |
-| 401 | TOKEN_MISSING | La ruta exige token y no llegó `Authorization: Bearer <token>` |
-| 401 | TOKEN_INVALID | El token está alterado, mal formado o vencido |
-| 401 | INVALID_CREDENTIALS | Login con un correo que no existe o una contraseña incorrecta (el mismo error en los dos casos) |
-| 403 | FORBIDDEN_ROLE | El rol no tiene permiso para la operación (un `CLIENT` crea un espacio, un `OWNER` elimina) |
-| 403 | NOT_SPACE_OWNER | Un `OWNER` intenta editar un espacio que no es suyo |
-| 404 | SPACE_NOT_FOUND | El espacio con ese id no existe |
-| 404 | NOT_FOUND | Prisma no encontró el registro a modificar (P2025) |
-| 404 | ROUTE_NOT_FOUND | La ruta o el verbo no existen (por ejemplo, `GET /api/cursos`) |
-| 409 | EMAIL_TAKEN | Registro con un correo que ya tiene cuenta |
-| 409 | DUPLICATE | Valor único repetido en la base (P2002), por ejemplo un espacio con un nombre que ya existe |
-| 409 | RELATION_CONFLICT | La operación viola una relación (P2003), por ejemplo borrar un usuario que tiene espacios |
-| 413 | PAYLOAD_TOO_LARGE | El cuerpo de la petición supera 100 KB |
-| 429 | TOO_MANY_REQUESTS | Más de 10 intentos fallidos de login desde la misma IP en 15 minutos |
-| 500 | INTERNAL_ERROR | Error inesperado del servidor. En producción no incluye `stack` |
-| 503 | DATABASE_UNAVAILABLE | PostgreSQL no responde (P1001, P1002, P1017 o error de inicialización de Prisma) |
-
-![Documentación](docs/swagger/pagina.png)
-
-Antes de entregar se probó cada ruta desde `/api-docs` contra la base real: las respuestas tienen los mismos campos que los esquemas documentados y los errores (400, 401, 403, 404 y 409) salen con el código HTTP y el `code` documentados.
-
-Más capturas en `docs/swagger/`: el login con su token (`login.png`) y una ruta protegida respondiendo con el candado cerrado (`ruta-protegida.png`).
-
-## Manejo de errores y validación
-
-Todos los errores responden con el mismo formato JSON y el código HTTP que corresponde:
+Todos los errores tienen el mismo formato:
 
 ```json
 { "error": { "code": "VALIDATION_ERROR", "message": "Datos de entrada invalidos", "details": [ { "campo": "capacity", "mensaje": "capacity debe ser mayor que 0" } ] } }
 ```
 
-- `details` solo aparece en los errores de validación.
-- Los Services y los middlewares (`requireAuth`, `requireRole`) lanzan `AppError` (`src/errors/app-error.ts`). Los controladores no tienen `try/catch` ni `if` de validación: Express 5 envía al middleware de errores lo que lanza una función `async`.
-- `notFoundMiddleware` y `errorMiddleware` (`src/middlewares/error.middleware.ts`) se montan al final de `src/index.ts`, después de todas las rutas.
-- Cada endpoint de escritura valida el body con un esquema Zod (`src/schemas/`) y las rutas con `:id` validan el id. El orden de cada ruta es `requireAuth → requireRole → validate → controlador`.
-- Zod descarta los campos que no están en el esquema: un `"role": "ADMIN"` en el registro o un `"ownerId"` al crear un espacio no llegan al controlador.
-- Un error inesperado responde 500 `INTERNAL_ERROR`. Con `NODE_ENV=production` la respuesta no incluye `stack`; el detalle completo queda en la consola del servidor (`console.error`).
+La tabla completa de códigos (400, 401, 403, 404, 409, 413, 429, 500 y 503), con cuándo ocurre cada uno, está en **[docs/codigos-de-error.md](docs/codigos-de-error.md)**.
 
-### Catálogo de errores
+## Pruebas
 
-La tabla con todos los `code` que devuelve la API está en [Errores de la API](#errores-de-la-api).
+### Automáticas (Jest + Supertest)
 
-### Cómo provocar el 500 y el 503
-
-**La API no arranca sin sus variables.** Si se comenta `JWT_SECRET` (o `DATABASE_URL`) en `.env`, `npm run dev` termina con `Falta la variable de entorno JWT_SECRET. Revise el archivo .env (o el panel de Render).` en vez de fallar después con un 500.
-
-**500 en producción sin stack.** Cualquier error inesperado responde `500 {"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor"}}`; con `NODE_ENV=production` la respuesta no incluye `stack` y el detalle queda en la consola.
-
-**503 con la base apagada.** Con la API corriendo:
-
-```powershell
-docker stop reservas-db      # GET /api/spaces -> 503 DATABASE_UNAVAILABLE
-docker start reservas-db     # GET /api/spaces -> 200 de nuevo
+```bash
+docker compose up -d db
+npm test
 ```
 
-## Códigos de respuesta
+Las pruebas usan **su propia base** (`reservas_test`), que se crea y migra sola y se vacía antes de cada prueba; la base de desarrollo no se toca. Si la URL no termina en `_test`, las pruebas no corren.
 
-| Código | Significado en esta API |
+| Archivo | Qué prueba |
 |---|---|
-| `200` | Operación correcta |
-| `201` | Recurso creado (registro de usuario o espacio) |
-| `204` | Espacio eliminado |
-| `400` | Datos inválidos (Zod) o JSON mal escrito |
-| `401` | No autenticado: falta el token, no es válido o las credenciales son incorrectas |
-| `403` | Autenticado, pero sin permiso (por rol o por no ser el dueño) |
-| `404` | El espacio o la ruta no existen |
-| `409` | Conflicto: correo o nombre de espacio ya registrado |
-| `413` | El cuerpo de la petición es demasiado grande |
-| `429` | Demasiados intentos fallidos de login |
-| `500` | Error interno (sin `stack` en producción) |
-| `503` | La base de datos no responde |
+| `tests/unit/reservation.service.test.ts` | Reglas del service de reservas con los repositorios simulados (sin base de datos): cruce, espacio inexistente, cancelar ajena, cancelar dos veces, ADMIN |
+| `tests/integration/auth.test.ts` | Registro (201 sin contraseña, hash, rol ignorado, 409, 400 con detalle), login (token que sirve, 401), JSON roto, ruta inexistente |
+| `tests/integration/spaces.test.ts` | 401, 403 por rol, 403 por no ser dueño, 404, 400, 409 por nombre repetido, DELETE solo ADMIN, búsqueda y paginación |
+| `tests/integration/reservations.test.ts` | 201, 409 por cruce, horarios contiguos, **dos peticiones simultáneas: solo una gana**, 400, 404, 403 cruzado al cancelar, 409 al cancelar dos veces, horarios ocupados |
+| `tests/integration/rate-limit.test.ts` | Login: 10 intentos fallidos → 401, el 11 → 429 |
 
-## Usuarios de prueba
+### Integración continua
 
-Solo para el entorno local de desarrollo. Estas contraseñas no se deben usar en producción.
+`.github/workflows/ci.yml` corre en cada push a `main` y en cada pull request: levanta PostgreSQL, instala, compila y ejecuta `npm test`. El resultado se ve en la pestaña **Actions** del repositorio y en cada pull request.
 
-| Rol | Correo | Contraseña | Cómo se crea |
-|---|---|---|---|
-| ADMIN | admin@reservas.com | Admin123* | `node crear-admin.cjs` |
-| OWNER | owner1@reservas.com | OwnerPrueba123* | `node crear-owners.cjs` |
-| OWNER | owner2@reservas.com | OwnerPrueba123* | `node crear-owners.cjs` |
-| CLIENT | cliente@reservas.com | ClientePrueba123* | `POST /api/auth/register` |
+### Manuales
 
-## Pruebas con Postman
+- **Swagger:** `/api-docs`, con el botón Authorize.
+- **Postman:** colección en `docs/postman/ReservasAPI.postman_collection.json` (variable `baseUrl`). Trae los logins de los cuatro usuarios, las pruebas de permisos y los errores.
+- **Frontend:** iniciar sesión con `cliente@reservas.com`, buscar un espacio, reservar, intentar el mismo horario otra vez (sale el mensaje de horario ocupado) y cancelar.
 
-La colección está en `docs/postman/ReservasAPI.postman_collection.json`.
+## Seguridad
 
-### Importar
-
-En Postman: **Import** → seleccionar el archivo. La colección trae la variable `baseUrl` con el valor `http://localhost:3000`.
-
-### Organización
-
-| Carpeta | Contenido |
-|---|---|
-| Autenticación | Login de los cuatro usuarios y registro del cliente. Cada login guarda su token en una variable (`tokenAdmin`, `tokenOwner1`, `tokenOwner2`, `tokenCliente`) |
-| Datos iniciales | Creación de un espacio para cada propietario. Se ejecuta una sola vez sobre una base nueva |
-| Preparación | Consulta de `/api/spaces/mios` de cada propietario y guardado de sus ID en `idEspacioOwner1` e `idEspacioOwner2` |
-| Pruebas de permisos | Las nueve pruebas de autorización |
-| Errores | Taller de errores y validaciones: 400, 401, 403, 404, 409, 500 y 503, todos con el formato `{ "error": { "code", "message" } }` |
-
-### Pruebas de permisos
-
-| # | Prueba | Esperado |
+| Medida | Dónde | Qué hace |
 |---|---|---|
-| 01 | Crear espacio sin token | 401 |
-| 02 | CLIENT intenta crear un espacio | 403 |
-| 03 | OWNER 1 edita su propio espacio | 200 |
-| 04 | OWNER 1 edita el espacio de OWNER 2 | 403 |
-| 05 | ADMIN edita el espacio de OWNER 2 | 200 |
-| 06 | OWNER 1 intenta eliminar su espacio | 403 |
-| 07 | CLIENT intenta eliminar un espacio | 403 |
-| 08 | ADMIN crea un espacio temporal | 201 |
-| 09 | ADMIN elimina el espacio temporal | 204 |
+| Contraseñas con bcrypt | `auth.service.ts` | Nunca se guardan ni se devuelven en texto plano |
+| `helmet()` | `src/app.ts` | Cabeceras HTTP que protegen contra ataques comunes del navegador |
+| CORS | `src/app.ts`, `src/lib/origins.ts` | Solo las páginas de `CORS_ORIGIN` pueden usar la API; expone `X-Total-Count` |
+| Límite de intentos | `rate-limit.middleware.ts` | 10 logins fallidos por IP cada 15 minutos; el 11 responde 429 |
+| Tamaño del body | `express.json({ limit: '100kb' })` | Cuerpos más grandes responden 413 |
+| Variables obligatorias | `src/index.ts` | Sin `DATABASE_URL` o `JWT_SECRET` la API no arranca |
+| Datos que no vienen del cliente | Schemas Zod | El rol al registrarse, el `ownerId` del espacio y el `userId` de la reserva salen del token, nunca del body |
 
-Las pruebas 08 y 09 van juntas: el administrador elimina un espacio que él mismo crea, para no borrar los espacios que usan las demás pruebas. Así la colección se puede ejecutar completa las veces que se necesite.
+## Despliegue
 
-### Ejecutar toda la colección
+**Docker.** `Dockerfile` de dos etapas: la primera instala todo y compila; la segunda solo trae las dependencias de producción y `dist/`, corre como el usuario `node` y al arrancar aplica las migraciones (`prisma migrate deploy`) antes de encender la API. `.dockerignore` deja fuera `node_modules`, `.env`, pruebas y evidencias.
 
-1. Con la API corriendo, abrir la colección y hacer clic en **Run**.
-2. Desmarcar la carpeta **Datos iniciales** y la solicitud **Registrar CLIENTE**, que ya se ejecutaron y responderían `409`.
-3. Dejar marcada la opción **Keep variable values**, para que los tokens de los logins queden disponibles en las pruebas.
-4. Clic en **Run Reservas API**.
+**Render** (Web Service conectado al repositorio, más una base PostgreSQL de Render):
 
-Resultado obtenido: **19 pruebas, 19 aprobadas, 0 fallidas**.
+| Campo | Valor |
+|---|---|
+| Build Command | `npm ci --include=dev && npx prisma generate && npm run build` |
+| Start Command | `npx prisma migrate deploy && npm start` |
+| Variables | `DATABASE_URL` (Internal URL de la base de Render), `JWT_SECRET`, `NODE_ENV=production`, `CORS_ORIGIN` (URL del frontend) |
 
-En la carpeta **Errores**, E12 (500) y E13 (503) solo aplican en las condiciones de la sección *Cómo provocar el 500 y el 503*; en una corrida normal quedan como omitidas. Las capturas de evidencia van en `evidencias/manejo-errores/`.
+Después del primer despliegue, correr el seed una vez desde el equipo con `DATABASE_URL` apuntando a la External URL de la base de Render: `npm run seed`.
 
-## Pruebas con PowerShell
+## Estructura del proyecto
 
-Las mismas validaciones se pueden hacer con `Invoke-RestMethod`.
-
-Iniciar sesión y guardar el token:
-
-```powershell
-$login = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/auth/login -ContentType 'application/json' -Body '{"email":"owner1@reservas.com","password":"OwnerPrueba123*"}'
-$token = $login.token
+```
+reservas-api/
+├── .github/workflows/ci.yml   Pruebas automáticas en GitHub Actions
+├── prisma/
+│   ├── schema.prisma          Modelos User, Space y Reservation
+│   ├── migrations/            Historial de migraciones
+│   └── seed.ts                Datos de prueba (npm run seed)
+├── src/
+│   ├── routes/                Endpoints y sus comentarios @swagger
+│   ├── controllers/           Reciben la petición y arman la respuesta HTTP
+│   ├── services/              Reglas del negocio
+│   ├── repositories/          Consultas a la base con Prisma
+│   ├── schemas/               Esquemas Zod de entrada
+│   ├── middlewares/           Token, rol, validación, límite de intentos y errores
+│   ├── errors/                AppError: error esperado con código HTTP y code
+│   ├── docs/                  swagger.ts: configuración de la documentación
+│   ├── lib/                   Cliente de Prisma y orígenes permitidos (CORS)
+│   ├── types/                 Usuario autenticado en la request
+│   ├── app.ts                 Arma la API sin encenderla (la usan las pruebas)
+│   └── index.ts               Revisa las variables y enciende el servidor
+├── tests/                     Pruebas unitarias y de integración
+├── frontend/                  Página para iniciar sesión, buscar, reservar y cancelar
+├── docs/
+│   ├── codigos-de-error.md    Todos los códigos de error
+│   ├── postman/               Colección de Postman
+│   └── swagger/               Capturas de /api-docs
+├── evidencias/                Capturas del taller de errores
+├── Dockerfile, .dockerignore  Imagen de la API
+├── docker-compose.yml         PostgreSQL (db) y la API (api)
+└── .env.example               Plantilla de variables
 ```
 
-Consultar los espacios propios:
+Capas: **routes → controllers → services → repositories**. Los controladores no tienen `try/catch`: Express 5 manda al `errorMiddleware` cualquier error de una función `async`.
 
-```powershell
-Invoke-RestMethod -Uri http://localhost:3000/api/spaces/mios -Headers @{ Authorization = "Bearer $token" }
-```
+## Quién hizo qué
 
-Crear un espacio:
+| Integrante | Aportes |
+|---|---|
+| Jhovanny Rodríguez | Configuración inicial, estructura del servidor y primera versión de espacios |
+| Jarol Palechor | Nombre único de espacio, autenticación JWT, roles y autorización por propietario, catálogo y evidencias de errores, documentación inicial con Swagger, reservas con la regla de horarios sin cruces y la capa de repositorios |
+| Aderson Rentería | Manejo de errores centralizado y validación con Zod, documentación completa con Swagger (hito 2), seguridad (helmet, CORS, límite de intentos, `app.ts`), búsqueda y paginación, seed, pruebas con Jest y Supertest, Docker, GitHub Actions, frontend y documentación final |
 
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/spaces -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body '{"name":"Sala Ejemplo","capacity":10,"location":"Bloque B","type":"aula"}'
-```
-
-Cuando la API responde un código de error (`401`, `403`, `404`, `409`), PowerShell lo muestra como una excepción en rojo; el mensaje de la API aparece dentro del texto del error.
+El detalle está en el historial de commits y en los pull requests del repositorio.
