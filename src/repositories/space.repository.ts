@@ -3,8 +3,32 @@ import { prisma } from '../lib/prisma';
 
 // Consultas a la tabla Space. El servicio decide las reglas; aqui solo se habla con la base.
 
-export function findAll(): Promise<Space[]> {
-  return prisma.space.findMany({ orderBy: { id: 'asc' } });
+// Una pagina de espacios con busqueda por nombre o ubicacion (sin importar mayusculas)
+// y filtro por tipo. La lista y el total se piden al mismo tiempo.
+export async function findPage(query: {
+  search?: string;
+  type?: string;
+  page: number;
+  limit: number;
+}): Promise<{ spaces: Space[]; total: number }> {
+  const { search, type, page, limit } = query;
+  const where: Prisma.SpaceWhereInput = {
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { location: { contains: search, mode: 'insensitive' } }
+          ]
+        }
+      : {}),
+    ...(type ? { type: { equals: type, mode: 'insensitive' } } : {})
+  };
+
+  const [spaces, total] = await Promise.all([
+    prisma.space.findMany({ where, orderBy: { id: 'asc' }, skip: (page - 1) * limit, take: limit }),
+    prisma.space.count({ where })
+  ]);
+  return { spaces, total };
 }
 
 export function findByOwner(ownerId: number): Promise<Space[]> {

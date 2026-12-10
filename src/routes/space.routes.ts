@@ -5,7 +5,7 @@ import { requireAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/role.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { idParamSchema } from '../schemas/common.schema';
-import { createSpaceSchema, updateSpaceSchema } from '../schemas/space.schema';
+import { createSpaceSchema, listSpacesSchema, updateSpaceSchema } from '../schemas/space.schema';
 import { Role } from '@prisma/client';
 
 const router = Router();
@@ -18,19 +18,39 @@ const id = validate(idParamSchema, 'params');
  * @swagger
  * /api/spaces:
  *   get:
- *     summary: Listar todos los espacios
+ *     summary: Listar espacios con búsqueda, filtro por tipo y paginación
  *     tags: [Espacios]
+ *     parameters:
+ *       - name: search
+ *         in: query
+ *         description: Parte del nombre o de la ubicación (no distingue mayúsculas)
+ *         schema: { type: string, maxLength: 100, example: "sala" }
+ *       - name: type
+ *         in: query
+ *         description: Tipo exacto de espacio (no distingue mayúsculas)
+ *         schema: { type: string, maxLength: 50, example: "laboratorio" }
+ *       - name: page
+ *         in: query
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - name: limit
+ *         in: query
+ *         schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
  *     responses:
  *       200:
- *         description: Lista de espacios (vacia si no hay ninguno)
+ *         description: Una página de espacios (vacía si no hay ninguno). El total va en la cabecera X-Total-Count
+ *         headers:
+ *           X-Total-Count:
+ *             description: Cantidad total de espacios que cumplen la búsqueda
+ *             schema: { type: integer, example: 12 }
  *         content:
  *           application/json:
  *             schema:
  *               type: array
  *               items: { $ref: '#/components/schemas/Space' }
+ *       400: { $ref: '#/components/responses/BadRequest' }
  *       503: { $ref: '#/components/responses/ServiceUnavailable' }
  */
-router.get('/', spaceController.getAllSpaces);
+router.get('/', validate(listSpacesSchema, 'query'), spaceController.getAllSpaces);
 
 /**
  * @swagger

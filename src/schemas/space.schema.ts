@@ -19,3 +19,23 @@ export const updateSpaceSchema = createSpaceSchema
 
 export type CreateSpaceBody = z.infer<typeof createSpaceSchema>;
 export type UpdateSpaceBody = z.infer<typeof updateSpaceSchema>;
+
+// Busqueda y paginacion de GET /api/spaces?search=&type=&page=&limit=
+export const listSpacesSchema = z.object({
+  search: z.string().trim().max(100, 'search es muy largo').optional(),
+  type: z.string().trim().max(50, 'type es muy largo').optional(),
+  page: z.coerce
+    .number({ error: 'page debe ser un numero' })
+    .int('page debe ser un entero')
+    .min(1, 'page empieza en 1')
+    .max(10000, 'page es muy grande')
+    .default(1),
+  limit: z.coerce
+    .number({ error: 'limit debe ser un numero' })
+    .int('limit debe ser un entero')
+    .min(1, 'limit minimo es 1')
+    .max(50, 'limit maximo es 50')
+    .default(20)
+});
+
+export type ListSpacesQuery = z.infer<typeof listSpacesSchema>;

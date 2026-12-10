@@ -1,12 +1,12 @@
 import type { Role, Space } from '@prisma/client';
 import * as spaceRepository from '../repositories/space.repository';
 import { AppError } from '../errors/app-error';
-import { CreateSpaceBody, UpdateSpaceBody } from '../schemas/space.schema';
+import { CreateSpaceBody, ListSpacesQuery, UpdateSpaceBody } from '../schemas/space.schema';
 
 const noEncontrado = () => new AppError(404, 'Espacio no encontrado', 'SPACE_NOT_FOUND');
 
-export async function listSpaces(): Promise<Space[]> {
-  return spaceRepository.findAll();
+export async function listSpaces(query: ListSpacesQuery) {
+  return spaceRepository.findPage(query);
 }
 
 export async function listMySpaces(userId: number): Promise<Space[]> {

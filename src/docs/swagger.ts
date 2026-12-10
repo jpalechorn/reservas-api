@@ -173,15 +173,32 @@ export const swaggerSpec = swaggerJsdoc({
                 code: { type: 'string', description: 'Codigo estable del error (ver tabla en el README)', example: 'VALIDATION_ERROR' },
                 message: { type: 'string', example: 'Datos de entrada invalidos' },
                 details: {
-                  type: 'array',
-                  description: 'Solo en VALIDATION_ERROR: un elemento por cada campo que fallo',
-                  items: {
-                    type: 'object',
-                    properties: {
-                      campo: { type: 'string', example: 'capacity' },
-                      mensaje: { type: 'string', example: 'capacity debe ser mayor que 0' }
+                  description:
+                    'En VALIDATION_ERROR: una lista con cada campo que fallo. En RESERVATION_OVERLAP: la reserva con la que choca',
+                  oneOf: [
+                    {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          campo: { type: 'string', example: 'capacity' },
+                          mensaje: { type: 'string', example: 'capacity debe ser mayor que 0' }
+                        }
+                      }
+                    },
+                    {
+                      type: 'object',
+                      properties: {
+                        reservaExistente: {
+                          type: 'object',
+                          properties: {
+                            startsAt: { type: 'string', format: 'date-time' },
+                            endsAt: { type: 'string', format: 'date-time' }
+                          }
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
