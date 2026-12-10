@@ -25,6 +25,13 @@ export function errorMiddleware(err: unknown, _req: Request, res: Response, _nex
     });
   }
 
+  // 2b. Cuerpo de más de 100 KB (límite de express.json en app.ts)
+  if (typeof err === 'object' && err !== null && (err as { type?: string }).type === 'entity.too.large') {
+    return res.status(413).json({
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'El cuerpo de la peticion es demasiado grande' }
+    });
+  }
+
   // 3. Errores conocidos de Prisma
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as authController from '../controllers/auth.controller';
 import { validate } from '../middlewares/validate.middleware';
+import { loginLimiter } from '../middlewares/rate-limit.middleware';
 import { loginSchema, registerSchema } from '../schemas/auth.schema';
 
 const router = Router();
@@ -47,9 +48,11 @@ router.post('/register', validate(registerSchema), authController.register);
  *             schema: { $ref: '#/components/schemas/LoginResponse' }
  *       400: { $ref: '#/components/responses/BadRequest' }
  *       401: { $ref: '#/components/responses/InvalidCredentials' }
+ *       429: { $ref: '#/components/responses/TooManyRequests' }
  *       500: { $ref: '#/components/responses/InternalError' }
  *       503: { $ref: '#/components/responses/ServiceUnavailable' }
  */
-router.post('/login', validate(loginSchema), authController.login);
+// loginLimiter va antes de validate: también cuenta los intentos con datos mal escritos.
+router.post('/login', loginLimiter, validate(loginSchema), authController.login);
 
 export default router;

@@ -274,6 +274,11 @@ export const swaggerSpec = swaggerJsdoc({
           'RESERVATION_ALREADY_CANCELLED',
           'La reserva ya estaba cancelada'
         ),
+        TooManyRequests: errorResponse(
+          'Más de 10 intentos fallidos de login desde la misma IP en 15 minutos (TOO_MANY_REQUESTS)',
+          'TOO_MANY_REQUESTS',
+          'Demasiados intentos. Espere 15 minutos'
+        ),
         InternalError: errorResponse(
           'Error inesperado del servidor (INTERNAL_ERROR), por ejemplo falta JWT_SECRET. En produccion no incluye stack',
           'INTERNAL_ERROR',
