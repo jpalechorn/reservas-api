@@ -1,0 +1,39 @@
+:root {
+  --fondo: #f5f5f2;
+  --tarjeta: #ffffff;
+  --texto: #1f2328;
+  --suave: #5d646d;
+  --borde: #d8dadd;
+  --acento: #1d5c8f;
+  --error: #a3271f;
+  --ok: #1e6b3a;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--texto);
+  background: var(--fondo);
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 760px; padding: 24px 16px 48px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 1.5rem; margin: 0 0 16px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 0.95rem; margin: 16px 0 8px; color: var(--suave); }
+#sesion { display: flex; align-items: center; gap: 10px; color: var(--suave); }
+.tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+form { display: grid; gap: 10px; }
+label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--suave); }
+input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; color: var(--texto); }
+button { font: inherit; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--acento); color: #fff; cursor: pointer; }
+button.secundario { background: transparent; color: var(--acento); border: 1px solid var(--borde); }
+button:disabled { opacity: 0.4; cursor: default; }
+.fila { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.fila > * { flex: 1; }
+.fila > button { flex: 0; }
+.paginas { align-items: center; justify-content: space-between; margin-top: 10px; }
+.paginas span { text-align: center; color: var(--suave); }
+.lista { list-style: none; margin: 0; padding: 0; }
+.lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+.lista li:last-child { border-bottom: 0; }
+.pequeno { font-size: 0.85rem; color: var(--suave); }
+#mensaje { padding: 10px 14px; border-radius: 6px; color: #fff; }
+#mensaje.error { background: var(--error); }
+#mensaje.ok { background: var(--ok); }
