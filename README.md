@@ -31,11 +31,13 @@ reservas-api/
 │   ├── services/              Lógica de negocio y acceso a datos con Prisma
 │   ├── routes/                Definición de endpoints y sus comentarios @swagger
 │   ├── docs/                  swagger.ts: configuración central de la documentación
-│   ├── middlewares/           Autenticación (JWT), rol, validación (Zod) y errores
+│   ├── middlewares/           Autenticación (JWT), rol, validación (Zod), límite de intentos y errores
 │   ├── errors/                AppError: error esperado con código HTTP y code
 │   ├── schemas/               Esquemas Zod de entrada
 │   ├── types/                 Tipos propios (usuario autenticado en la request)
-│   └── index.ts               Punto de entrada del servidor
+│   ├── lib/                   Cliente de Prisma y orígenes permitidos (CORS)
+│   ├── app.ts                 Arma la API: seguridad, rutas, Swagger y errores (lo usan las pruebas)
+│   └── index.ts               Revisa las variables obligatorias y enciende el servidor
 ├── docs/
 │   ├── postman/               Colección de Postman con las pruebas
 │   └── swagger/               Capturas de la documentación en /api-docs
@@ -69,7 +71,10 @@ notepad .env
 | `PORT` | No | Puerto de la API. Por defecto `3000` |
 | `JWT_SECRET` | Sí | Clave con la que se firman y validan los tokens |
 | `JWT_EXPIRES_IN` | No | Vigencia del token. Por defecto `8h` |
-| `NODE_ENV` | No | `development` muestra el `stack` en los errores 500; `production` lo oculta |
+| `NODE_ENV` | No | `development` muestra el `stack` en los errores 500; `production` lo oculta y activa `trust proxy` |
+| `CORS_ORIGIN` | Sí, para el frontend | Páginas que pueden usar la API, separadas por coma. Ejemplo: `http://localhost:5500,http://127.0.0.1:5500` |
+
+`DATABASE_URL` y `JWT_SECRET` son obligatorias: si falta una, la API no arranca y la consola dice cuál falta.
 
 ### 3. Base de datos
 
@@ -231,6 +236,21 @@ Authorization: Bearer TOKEN
 2. **Rol (`requireRole`)**: verifica que el rol del usuario esté permitido en la ruta. Si no lo está, responde `403`.
 3. **Propietario**: al crear un espacio, el `ownerId` se toma del usuario autenticado, no del body. Al actualizar, un `OWNER` solo puede modificar los espacios cuyo `ownerId` coincida con su `id`; si intenta modificar uno ajeno, responde `403`. El `ADMIN` puede modificar cualquiera.
 
+## Seguridad
+
+| Medida | Dónde | Qué hace |
+|---|---|---|
+| `helmet()` | `src/app.ts` | Agrega cabeceras HTTP que protegen contra ataques comunes del navegador |
+| CORS | `src/app.ts` + `src/lib/origins.ts` | Solo las páginas de `CORS_ORIGIN` pueden usar la API desde el navegador; expone `X-Total-Count` |
+| Límite de intentos | `src/middlewares/rate-limit.middleware.ts` | 10 intentos fallidos de login por IP cada 15 minutos; el 11 responde 429 `TOO_MANY_REQUESTS`. Los logins correctos no cuentan |
+| Tamaño del body | `express.json({ limit: '100kb' })` | Rechaza cuerpos grandes con 413 |
+| Variables obligatorias | `src/index.ts` | Sin `DATABASE_URL` o `JWT_SECRET` la API no arranca |
+| `trust proxy` | `src/app.ts` | En producción (Render) usa la IP real de cada visitante para el límite de intentos |
+
+`src/app.ts` arma la API y la exporta sin encenderla, para que las pruebas con Supertest la usen sin abrir un puerto; `src/index.ts` solo revisa las variables y la enciende.
+
+Comprobar el límite: fallar el login 11 veces seguidas; los 10 primeros responden 401 y el 11, 429.
+
 ## Documentación de la API
 
 Con el servidor corriendo (`npm run dev`), la documentación está en
@@ -265,7 +285,9 @@ Todos los errores responden con el formato `{ "error": { "code", "message", "det
 | 409 | EMAIL_TAKEN | Registro con un correo que ya tiene cuenta |
 | 409 | DUPLICATE | Valor único repetido en la base (P2002), por ejemplo un espacio con un nombre que ya existe |
 | 409 | RELATION_CONFLICT | La operación viola una relación (P2003), por ejemplo borrar un usuario que tiene espacios |
-| 500 | INTERNAL_ERROR | Error inesperado del servidor (por ejemplo, falta `JWT_SECRET`). En producción no incluye `stack` |
+| 413 | PAYLOAD_TOO_LARGE | El cuerpo de la petición supera 100 KB |
+| 429 | TOO_MANY_REQUESTS | Más de 10 intentos fallidos de login desde la misma IP en 15 minutos |
+| 500 | INTERNAL_ERROR | Error inesperado del servidor. En producción no incluye `stack` |
 | 503 | DATABASE_UNAVAILABLE | PostgreSQL no responde (P1001, P1002, P1017 o error de inicialización de Prisma) |
 
 ![Documentación](docs/swagger/pagina.png)
@@ -295,13 +317,9 @@ La tabla con todos los `code` que devuelve la API está en [Errores de la API](#
 
 ### Cómo provocar el 500 y el 503
 
-**500 en producción sin stack.** Comentar `JWT_SECRET` en `.env` y arrancar en modo producción (PowerShell):
+**La API no arranca sin sus variables.** Si se comenta `JWT_SECRET` (o `DATABASE_URL`) en `.env`, `npm run dev` termina con `Falta la variable de entorno JWT_SECRET. Revise el archivo .env (o el panel de Render).` en vez de fallar después con un 500.
 
-```powershell
-$env:NODE_ENV="production"; npm run dev
-```
-
-Un login válido responde `500 {"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor"}}` sin `stack`, y la consola muestra `Error: JWT_SECRET no esta configurado`. Después, restaurar `JWT_SECRET` y quitar la variable: `Remove-Item Env:NODE_ENV`.
+**500 en producción sin stack.** Cualquier error inesperado responde `500 {"error":{"code":"INTERNAL_ERROR","message":"Error interno del servidor"}}`; con `NODE_ENV=production` la respuesta no incluye `stack` y el detalle queda en la consola.
 
 **503 con la base apagada.** Con la API corriendo:
 
@@ -322,6 +340,8 @@ docker start reservas-db     # GET /api/spaces -> 200 de nuevo
 | `403` | Autenticado, pero sin permiso (por rol o por no ser el dueño) |
 | `404` | El espacio o la ruta no existen |
 | `409` | Conflicto: correo o nombre de espacio ya registrado |
+| `413` | El cuerpo de la petición es demasiado grande |
+| `429` | Demasiados intentos fallidos de login |
 | `500` | Error interno (sin `stack` en producción) |
 | `503` | La base de datos no responde |
 

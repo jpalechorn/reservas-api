@@ -19,8 +19,9 @@ model User {
   email     String   @unique
   password  String
   role      Role     @default(CLIENT)
-  spaces    Space[]
-  createdAt DateTime @default(now())
+  spaces       Space[]
+  reservations Reservation[]
+  createdAt    DateTime      @default(now())
 }
 
 model Space {
@@ -32,4 +33,32 @@ model Space {
 
  ownerId  Int
  owner    User   @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+ reservations Reservation[]
+
+ @@index([ownerId])
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+// Reserva de un espacio en un horario. Cancelar no borra: cambia el estado,
+// asi queda la historia y el horario vuelve a quedar libre.
+model Reservation {
+  id        Int               @id @default(autoincrement())
+  startsAt  DateTime
+  endsAt    DateTime
+  status    ReservationStatus @default(CONFIRMED)
+  createdAt DateTime          @default(now())
+
+  userId  Int
+  user    User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  spaceId Int
+  space   Space @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+
+  // La regla de cruces busca por espacio y horario; las listas, por usuario.
+  @@index([spaceId, startsAt, endsAt])
+  @@index([userId])
 }

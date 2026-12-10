@@ -1,20 +1,20 @@
-import { prisma } from '../lib/prisma';
 import type { Role, Space } from '@prisma/client';
+import * as spaceRepository from '../repositories/space.repository';
 import { AppError } from '../errors/app-error';
 import { CreateSpaceBody, UpdateSpaceBody } from '../schemas/space.schema';
 
 const noEncontrado = () => new AppError(404, 'Espacio no encontrado', 'SPACE_NOT_FOUND');
 
 export async function listSpaces(): Promise<Space[]> {
-  return prisma.space.findMany();
+  return spaceRepository.findAll();
 }
 
 export async function listMySpaces(userId: number): Promise<Space[]> {
-  return prisma.space.findMany({ where: { ownerId: userId } });
+  return spaceRepository.findByOwner(userId);
 }
 
 export async function findSpaceById(id: number): Promise<Space> {
-  const space = await prisma.space.findUnique({ where: { id } });
+  const space = await spaceRepository.findById(id);
   if (!space) throw noEncontrado();
   return space;
 }
@@ -22,7 +22,7 @@ export async function findSpaceById(id: number): Promise<Space> {
 // El ownerId sale del usuario autenticado, nunca del body.
 // Si el nombre ya existe, Prisma lanza P2002 y el middleware de errores responde 409.
 export async function createSpace(data: CreateSpaceBody, ownerId: number): Promise<Space> {
-  return prisma.space.create({ data: { ...data, ownerId } });
+  return spaceRepository.create({ ...data, ownerId });
 }
 
 // Autorizacion por dueño del recurso: primero 404 (si no existe) y despues 403.
@@ -41,10 +41,11 @@ export async function updateSpace(
   data: UpdateSpaceBody
 ): Promise<Space> {
   await assertOwner(id, userId, userRole);
-  return prisma.space.update({ where: { id }, data });
+  return spaceRepository.update(id, data);
 }
 
+// Si el espacio tiene reservas, la llave foranea lo impide (P2003) y la API responde 409.
 export async function deleteSpace(id: number, userId: number, userRole: Role): Promise<void> {
   await assertOwner(id, userId, userRole);
-  await prisma.space.delete({ where: { id } });
+  await spaceRepository.remove(id);
 }
